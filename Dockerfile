@@ -35,7 +35,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8005/health || exit 1
+    CMD curl -fsS http://127.0.0.1:8005/live || exit 1
 
 EXPOSE 8005
 

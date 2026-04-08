@@ -19,7 +19,8 @@ MCP server for **web search** using a **SearXNG** instance. Tool definitions and
 See `.env.example`. Supported environment variables:
 
 - `SEARXNG_URL` (required for search)
-- `SEARXNG_CLIENT_IP` — optional; sent as `X-Forwarded-For` / `X-Real-IP` to SearXNG (default `127.0.0.1`). Set empty to omit.
+- `SEARXNG_CLIENT_IP` — optional; sent as `X-Forwarded-For` / `X-Real-IP` to SearXNG (default 
+`127.0.0.1`). Set empty to omit.
 - `AUTH_USERNAME` / `AUTH_PASSWORD` — optional Basic auth toward SearXNG
 - `USER_AGENT` — optional outbound User-Agent
 - `HTTP_PROXY` / `HTTPS_PROXY` — respected by `httpx` (`trust_env=True`)
@@ -38,6 +39,7 @@ Stdio (Claude Desktop / local MCP):
 python -m app.mcp_server
 ```
 
+- Liveness: `GET /live` → plain text `ok` (use for probes right after pod start)
 - Health: `GET /health` → `{"status":"ok","service":"searxng-web-search-mcp"}`
 - Debug proxy: `GET /search?...` forwards to `{SEARXNG_URL}/search?...` (same query string), so you can `curl "http://localhost:8005/search?q=test&format=json"` without calling SearXNG’s port directly.
 - MCP streamable HTTP is mounted at `/` like other DatumBridge MCP services.
@@ -99,18 +101,23 @@ Set on the **MCP** Deployment:
 | Variable | Example (same namespace as SearXNG) | Example (cross-namespace) |
 |----------|--------------------------------------|---------------------------|
 | `SEARXNG_URL` | `http://searxng:8080` | `http://searxng.mcp-tools.svc.cluster.local:8080` |
+| `SEARXNG_CLIENT_IP` | `127.0.0.1` | `127.0.0.1` |
 
 Optional: `SEARXNG_CLIENT_IP`, `AUTH_USERNAME` / `AUTH_PASSWORD`, `USER_AGENT`, `HTTP_PROXY` / `HTTPS_PROXY` (see `.env.example`).
 
 ### 4. Verify
 
-From a debug pod or the MCP pod:
+From a debug pod or the MCP pod (**wait until the Deployment is Ready**; the app needs a short moment after the process starts):
 
 ```bash
-curl -sS "http://<mcp-service>.<ns>.svc.cluster.local:8005/health"
-curl -sS "http://<mcp-service>.<ns>.svc.cluster.local:8005/search?q=test&format=json" | head -c 200
+curl -fsS "http://<mcp-service>.<ns>.svc.cluster.local:8005/live"
+curl -fsS "http://<mcp-service>.<ns>.svc.cluster.local:8005/health"
+curl -fsS "http://<mcp-service>.<ns>.svc.cluster.local:8005/search?q=test&format=json" | head -c 200
+kubectl -n <mcp-ns> exec deploy/<mcp-deployment> -- wget -qO- "http://127.0.0.1:8005/live"
 kubectl -n <mcp-ns> exec deploy/<mcp-deployment> -- wget -qO- "http://searxng:8080/search?q=test&format=json" | head -c 200
 ```
+
+If **`curl: (52) Empty reply from server`**, see **`k8s/README.md`** (wrong port, pod not ready, missing Endpoints, or mesh). Confirm **`kubectl exec ... http://127.0.0.1:8005/live`** inside the MCP pod first.
 
 ### Troubleshooting: `NETWORK_ERROR` / “All connection attempts failed”
 
@@ -126,6 +133,10 @@ Debug:
 ```bash
 kubectl -n <mcp-ns> exec deploy/<mcp-deployment> -- wget -qO- "http://<same-as-SEARXNG_URL>/search?q=test&format=json" | head -c 200
 ```
+
+### Troubleshooting: DatumBridge Studio **Run Test** → `404` and URL contains **`tools/undefined/execute`**
+
+Studio was calling the MCP registry with a missing tool key. The execute path must use the tool’s Mongo **`oid`**, registry **`id`**, or **`name`** (in that order). Use an updated **datumbridge-studio** build, or re-import/sync the tool so registry documents include `oid` / `id`. The request shape is `POST {MCP_BASE}/api/v1/tools/{toolKey}/execute` with body `{ "parameters": { ... } }`.
 
 ### Troubleshooting: **403 Forbidden** on `/search?...&format=json`
 
@@ -192,6 +203,7 @@ The script uses the FastMCP HTTP client (same idea as `google-drive-mcp/scripts/
 
 ## Layout
 
+- `k8s/` — reference Service/Deployment (**port 8005**, probes, `SEARXNG_URL`) and smoke-test notes
 - `design.md` — architecture and Kubernetes alignment with other DatumBridge MCP services
 - `app/mcp_server.py` — FastMCP tools, `http_app` with `/health`
 - `app/services/searxng_client.py` — SearXNG `/search?format=json` client

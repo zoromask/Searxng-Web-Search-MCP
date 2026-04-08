@@ -25,6 +25,7 @@ Same conventions as `google-drive-mcp`, `datumbridge-mcp-ws-hub` (for HTTP MCP c
 |------|------------|
 | Container | Multi-stage `Dockerfile`, non-root user, `HEALTHCHECK` on `/health` |
 | Listen port | **8005** (container and Service targetPort) |
+| Liveness | `GET /live` → plain text `ok` (minimal; suitable for `startupProbe` / `livenessProbe`) |
 | Health | `GET /health` → `{"status":"ok","service":"searxng-web-search-mcp"}` |
 | MCP | FastMCP Streamable HTTP under `/` (e.g. `POST /mcp/`) |
 | Config | Environment variables (see `.env.example`); entrypoint fails fast if `SEARXNG_URL` missing |

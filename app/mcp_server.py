@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from fastmcp import FastMCP
 from pydantic import Field
 from starlette.applications import Starlette
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 
 from app.core.exceptions import SearxngError
@@ -123,6 +123,11 @@ async def health(request):
     return JSONResponse({"status": "ok", "service": "searxng-web-search-mcp"})
 
 
+async def live(request):
+    """Minimal liveness probe: no dependencies on SearXNG or MCP session state."""
+    return PlainTextResponse("ok", status_code=200)
+
+
 def _proxy_error_status(exc: SearxngError) -> int:
     """HTTP status for failed /search proxy (502 = bad gateway to SearXNG, 503 = not configured)."""
     if exc.error_code == "CONFIG_ERROR":
@@ -160,6 +165,7 @@ async def proxy_search(request):
 
 http_app = Starlette(
     routes=[
+        Route("/live", live),
         Route("/health", health),
         Route("/search", proxy_search, methods=["GET"]),
         Mount("/", _base_app),
