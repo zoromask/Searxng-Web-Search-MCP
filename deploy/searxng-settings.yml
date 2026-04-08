@@ -1,0 +1,27 @@
+# Minimal SearXNG override: enable JSON search API (required by this MCP).
+#
+# Kubernetes: create a ConfigMap and mount this file as /etc/searxng/settings.yml, e.g.
+#   kubectl create configmap searxng-settings -n <ns> --from-file=settings.yml=deploy/searxng-settings.yml
+# Local Docker (dev only): -v ./deploy/searxng-settings.yml:/etc/searxng/settings.yml:ro
+#
+# See https://docs.searxng.org/admin/settings/settings.html#use-default-settings
+#
+# engines.remove: drops engines that often spam logs (Tor-only, or 403 from upstream APIs).
+use_default_settings:
+  engines:
+    remove:
+      - ahmia
+      - torch
+      - karmasearch
+      - karmasearch images
+      - karmasearch videos
+      - karmasearch news
+
+server:
+  # Override default; SearXNG refuses the stock template secret when settings are custom.
+  secret_key: "a7f3c9e2b8d14mcpSearxngWebSearchDevKeyDoNotUseInProd"
+
+search:
+  formats:
+    - html
+    - json
